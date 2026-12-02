@@ -1,0 +1,300 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright 2026 The Radio Covers contributors
+ *
+ * Tests without a player: the title rules, the lookup against a made-up Deezer / iTunes, and
+ * the plugin against a stand-in for Volumio's command router and state machine.
+ *   node test/test.js            (add --live to also ask the real Deezer and iTunes)
+ */
+'use strict';
+
+const assert = require('assert');
+const { isSong, isAdBreak, splitStreamTitle, cleanForSearch } = require('../lib/meta');
+const { lookupCover } = require('../lib/lookup');
+const RadioCovers = require('../index');
+
+let failures = 0;
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+// ---- Title rules
+test('songs and not songs', () => {
+	const songs = ['Ed Sheeran - Shape of You', 'Shape of You - ED SHEERAN', 'Adele - Spotlight', 'Good News - Mac Miller', 'a-ha - Take On Me'];
+	const noise = ['dynamic_break_1', 'commercial-in', 'Commercial', 'Reclame', 'Qmusic', 'Qmusic - Non-stop', 'ANP - Nieuws', 'Song - Spot',
+		'ADBREAK_END', 'Jingle Qmusic', 'Ed Sheeran - 2017', '-', '', 'Weather - Amsterdam', 'Just a title'];
+	for (const t of songs) { assert.strictEqual(isSong(t, 'Qmusic'), true, t); }
+	for (const t of noise) { assert.strictEqual(isSong(t, 'Qmusic'), false, t); }
+});
+
+test('ad breaks', () => {
+	for (const t of ['dynamic_break_1', 'commercial-in', 'ADBREAK_END', 'Commercial', 'Reclame', 'Werbung', 'Qmusic - Reclame', 'Song - Spot']) { assert.strictEqual(isAdBreak(t), true, t); }
+	for (const t of ['ANP - Nieuws', 'Jingle Qmusic', 'Adele - Spotlight', 'Qmusic']) { assert.strictEqual(isAdBreak(t), false, t); }
+});
+
+test('Title - ARTIST', () => {
+	assert.deepStrictEqual(splitStreamTitle('Shape of You - ED SHEERAN'), { artist: 'Ed Sheeran', title: 'Shape of You', guessed: true });
+	assert.deepStrictEqual(splitStreamTitle('Ed Sheeran - Shape of You'), { artist: 'Ed Sheeran', title: 'Shape of You', guessed: false });
+	assert.deepStrictEqual(splitStreamTitle('ABBA - Waterloo'), { artist: 'ABBA', title: 'Waterloo', guessed: false });
+	assert.strictEqual(cleanForSearch('Dance Monkey (Radio Edit) [Live]'), 'Dance Monkey');
+	assert.strictEqual(cleanForSearch('Bad Habits feat. Someone'), 'Bad Habits');
+});
+
+// ---- Lookup against a made-up Deezer / iTunes
+function fakeFetch(catalogue, log) {
+	return async (url) => {
+		log.push(url);
+		const u = new URL(url);
+		if (u.hostname === 'api.deezer.com') {
+			const q = u.searchParams.get('q').toLowerCase();
+			const data = catalogue.filter((s) => q.includes(s.artist.toLowerCase()) || q.includes(s.title.toLowerCase()))
+				.map((s) => ({ title: s.title, artist: { name: s.artist }, album: { title: s.album, cover_xl: 'https://cdn.example/' + s.album + '.jpg' } }));
+			return { ok: true, json: async () => ({ data }) };
+		}
+		if (u.hostname === 'itunes.apple.com') {
+			return { ok: true, json: async () => ({ results: [] }) };
+		}
+		return { ok: false, json: async () => null };
+	};
+}
+const CATALOGUE = [
+	{ artist: 'Ed Sheeran', title: 'Shape of You', album: 'Divide' },
+	{ artist: 'Progressive Breaks', title: 'Breaks Essentials', album: 'Progressive Breaks Essentials' },
+];
+
+test('lookup: right order', async () => {
+	const hit = await lookupCover('Ed Sheeran', 'Shape of You', { fetch: fakeFetch(CATALOGUE, []) });
+	assert.strictEqual(hit.album, 'Divide');
+	assert.strictEqual(hit.source, 'Deezer');
+});
+
+test('lookup: wrong guess of the order is corrected', async () => {
+	const hit = await lookupCover('Shape of You', 'Ed Sheeran', { fetch: fakeFetch(CATALOGUE, []) });
+	assert.strictEqual(hit && hit.album, 'Divide');
+	assert.strictEqual(hit.artist, 'Ed Sheeran');
+});
+
+test('lookup: iTunes first, the song\'s own album before a compilation', async () => {
+	const fetchFn = async (url) => {
+		const u = new URL(url);
+		if (u.hostname === 'itunes.apple.com') {
+			return { ok: true, json: async () => ({ results: [
+				{ artistName: 'U2', trackName: 'With or Without You', collectionName: 'The Best of 1980-1990', artworkUrl100: 'https://is1.example/best/100x100bb.jpg' },
+				{ artistName: 'U2', trackName: 'With or Without You', collectionName: 'The Joshua Tree', artworkUrl100: 'https://is1.example/jt/100x100bb.jpg' },
+			] }) };
+		}
+		throw new Error('Deezer should not be asked');
+	};
+	const hit = await lookupCover('U2', 'With or Without You', { fetch: fetchFn });
+	assert.strictEqual(hit.source, 'iTunes');
+	assert.strictEqual(hit.album, 'The Joshua Tree');
+	assert.strictEqual(hit.url, 'https://is1.example/jt/1000x1000bb.jpg');
+});
+
+test('shown names: catalogue order and spelling, never its longer or shorter names', () => {
+	const shown = RadioCovers.shownNames;
+	assert.deepStrictEqual(shown({ title: 'Mas Que Nada', artist: 'Sergio Mendes' }, { title: 'Mas Que Nada (feat. The Black Eyed Peas)', artist: 'Sergio Mendes' }),
+		{ title: 'Mas Que Nada', artist: 'Sergio Mendes' });
+	assert.deepStrictEqual(shown({ title: 'Ik Zing', artist: 'Zoë Livay & Snelle' }, { title: 'Ik Zing (feat. Snelle)', artist: 'Zoë Livay' }),
+		{ title: 'Ik Zing', artist: 'Zoë Livay & Snelle' });
+	assert.deepStrictEqual(shown({ title: 'Ed Sheeran', artist: 'Shape of You' }, { title: 'Shape of You', artist: 'Ed Sheeran' }),
+		{ title: 'Shape of You', artist: 'Ed Sheeran' }, 'wrong guess of the order corrected');
+});
+
+test('lookup: no unrelated album', async () => {
+	const hit = await lookupCover('Some Artist', 'Breaks', { fetch: fakeFetch(CATALOGUE, []) });
+	assert.strictEqual(hit, null);
+});
+
+// ---- The plugin in a stand-in for Volumio
+function fakeVolumio(state) {
+	const pushed = [];
+	const cr = {
+		state,
+		pushed,
+		pluginManager: { getConfigurationFile: () => '/dev/null' },
+		sharedVars: { get: () => 'en' },
+		pushToastMessage: () => {},
+		stateMachine: { pushState() { cr.volumioPushState(cr.stateMachine.getState()); return { fail() {} }; }, getState: () => Object.assign({}, cr.state) },
+	};
+	Object.setPrototypeOf(cr, {
+		volumioPushState(s) { pushed.push(s); return Promise.resolve(); },
+		volumioGetState() { return Object.assign({}, cr.state); },
+	});
+	return cr;
+}
+const logger = { info() {}, error(m) { console.log('  log error: ' + m); } };
+const radio = (title) => ({ status: 'play', service: 'webradio', trackType: 'webradio', title, artist: 'Qmusic', album: '', albumart: '/albumart?web=qmusic', uri: 'http://stream.example/qmusic', duration: 0, volatile: false });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('plugin: split at once, cover when found, logo for ads, restored on stop', async () => {
+	const cr = fakeVolumio(radio('Shape of You - ED SHEERAN'));
+	const p = new RadioCovers({ coreCommand: cr, logger });
+	p.config = { get: () => undefined, set() {} };
+	const log = [];
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = fakeFetch(CATALOGUE, log);
+	try {
+		await p.onStart();
+		cr.volumioPushState(cr.stateMachine.getState());
+		let s = cr.pushed[0];
+		assert.strictEqual(s.title, 'Shape of You - Ed Sheeran', '"Title - Artist"');
+		assert.strictEqual(s.artist, 'Qmusic', 'the station on the line below');
+		assert.strictEqual(s.albumart, '/albumart?web=qmusic', 'logo until the cover is found');
+		await wait(50);
+		s = cr.pushed[cr.pushed.length - 1];
+		assert.strictEqual(cr.pushed.length, 2, 'pushed again when found');
+		assert.strictEqual(s.albumart, 'https://cdn.example/Divide.jpg');
+		assert.strictEqual(cr.volumioGetState().albumart, 'https://cdn.example/Divide.jpg', 'getState too');
+		const calls = log.length;
+		cr.volumioPushState(cr.stateMachine.getState());
+		await wait(20);
+		assert.strictEqual(log.length, calls, 'found once, then from the cache');
+
+		cr.state = radio('dynamic_break_1');
+		cr.volumioPushState(cr.stateMachine.getState());
+		s = cr.pushed[cr.pushed.length - 1];
+		assert.strictEqual(s.title, 'Ad break', 'cue name: "Ad break" as title');
+		assert.strictEqual(s.artist, 'Qmusic', 'the station stays below');
+		assert.strictEqual(s.albumart, '/albumart?web=qmusic', 'ad break: station logo');
+		await wait(20);
+		assert.strictEqual(log.length, calls, 'no lookup for a cue name');
+
+		const file = { status: 'play', service: 'mpd', trackType: 'flac', title: 'Shape of You - ED SHEERAN', artist: 'X', albumart: '/a', uri: 'NAS/x.flac', duration: 200 };
+		cr.state = file;
+		cr.volumioPushState(cr.stateMachine.getState());
+		assert.deepStrictEqual(cr.pushed[cr.pushed.length - 1], file, 'not web radio: unchanged');
+
+		await p.onStop();
+		assert.ok(!Object.prototype.hasOwnProperty.call(cr, 'volumioPushState'), 'Volumio\'s own push again');
+		assert.ok(!Object.prototype.hasOwnProperty.call(cr, 'volumioGetState'), 'Volumio\'s own getState again');
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
+test('plugin: station name from the queue; below or as album; ad breaks keep it', async () => {
+	const cr = fakeVolumio(Object.assign(radio('Qmusic Non-Stop'), { artist: undefined }));
+	const p = new RadioCovers({ coreCommand: cr, logger });
+	let place = 'below';
+	p.config = { get: (k) => (k === 'station_place' ? place : undefined), set() {} };
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = fakeFetch(CATALOGUE, []);
+	const last = () => cr.pushed[cr.pushed.length - 1];
+	try {
+		await p.onStart();
+		// First state: Volumio still has the station's name from the queue as title
+		cr.volumioPushState(cr.stateMachine.getState());
+		assert.strictEqual(cr.pushed[0].title, 'Qmusic Non-Stop');
+		cr.state = Object.assign(radio('Blue Moon - ZARA LARSSON'), { artist: undefined });
+		cr.volumioPushState(cr.stateMachine.getState());
+		assert.strictEqual(last().title, 'Blue Moon - Zara Larsson');
+		assert.strictEqual(last().artist, 'Qmusic Non-Stop', 'below: the station on the artist line');
+		place = 'split';
+		cr.volumioPushState(cr.stateMachine.getState());
+		assert.strictEqual(last().title, 'Blue Moon');
+		assert.strictEqual(last().artist, 'Zara Larsson');
+		assert.strictEqual(last().album, 'Qmusic Non-Stop');
+		// An ad title later on is not taken as the station's name
+		cr.state = Object.assign(radio('Reclame'), { artist: undefined });
+		cr.volumioPushState(cr.stateMachine.getState());
+		cr.state = Object.assign(radio('dynamic_break_1'), { artist: undefined });
+		cr.volumioPushState(cr.stateMachine.getState());
+		assert.strictEqual(last().title, 'Ad break', 'split: "Ad break" as title');
+		assert.strictEqual(last().album, 'Qmusic Non-Stop', 'split: the station stays as album');
+		assert.strictEqual(last().albumart, '/albumart?web=qmusic');
+		// News and other segments: their own title, the station in its place
+		place = 'below';
+		cr.state = Object.assign(radio('ANP - Nieuws'), { artist: undefined });
+		cr.volumioPushState(cr.stateMachine.getState());
+		assert.strictEqual(last().title, 'ANP - Nieuws');
+		assert.strictEqual(last().artist, 'Qmusic Non-Stop');
+		// Also in a Dutch Volumio: "Ad break", as Volumio itself
+		cr.sharedVars = { get: () => 'nl' };
+		cr.state = Object.assign(radio('commercial-in'), { artist: undefined });
+		cr.volumioPushState(cr.stateMachine.getState());
+		assert.strictEqual(last().title, 'Ad break');
+		await p.onStop();
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
+test('plugin: started while a song plays: station from icy-name or unknown', async () => {
+	const cr = fakeVolumio(radio('Blue Moon - ZARA LARSSON'));
+	const p = new RadioCovers({ coreCommand: cr, logger });
+	p.config = { get: () => undefined, set() {} };
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = fakeFetch(CATALOGUE, []);
+	try {
+		await p.onStart();
+		cr.volumioPushState(cr.stateMachine.getState());
+		assert.strictEqual(cr.pushed[0].artist, 'Qmusic', 'icy-name');
+		cr.state = Object.assign(radio('Reclame'), { artist: undefined });
+		cr.volumioPushState(cr.stateMachine.getState());
+		cr.state = Object.assign(radio('Blue Moon - ZARA LARSSON'), { artist: undefined });
+		cr.volumioPushState(cr.stateMachine.getState());
+		assert.strictEqual(cr.pushed[cr.pushed.length - 1].artist, '', 'no name rather than "Reclame"');
+		await p.onStop();
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
+test('plugin: station name from Volumio\'s queue (consume mode), also when started during an ad break', async () => {
+	const uri = 'https://stream.qmusic.nl/nonstop/mp3/?source=tunein';
+	const cr = fakeVolumio(Object.assign(radio('Ad break'), { artist: null, album: null, uri, consume: true }));
+	cr.stateMachine.playQueue = { arrayQueue: [{ service: 'webradio', name: 'Qmusic Non-stop', uri }] };
+	const p = new RadioCovers({ coreCommand: cr, logger });
+	p.config = { get: () => undefined, set() {} };
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = fakeFetch(CATALOGUE, []);
+	try {
+		await p.onStart();
+		cr.volumioPushState(cr.stateMachine.getState());
+		assert.strictEqual(cr.pushed[0].title, 'Ad break');
+		assert.strictEqual(cr.pushed[0].artist, 'Qmusic Non-stop', 'the station below "Ad break"');
+		cr.state = Object.assign(radio('Ik Zing - ZOË LIVAY & SNELLE'), { artist: null, uri });
+		cr.volumioPushState(cr.stateMachine.getState());
+		const s = cr.pushed[cr.pushed.length - 1];
+		assert.strictEqual(s.title, 'Ik Zing - Zoë Livay & Snelle');
+		assert.strictEqual(s.artist, 'Qmusic Non-stop');
+		await p.onStop();
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
+test('plugin: settings off', async () => {
+	const cr = fakeVolumio(radio('Ed Sheeran - Shape of You'));
+	const p = new RadioCovers({ coreCommand: cr, logger });
+	p.config = { get: () => false, set() {} };
+	const log = [];
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = fakeFetch(CATALOGUE, log);
+	try {
+		await p.onStart();
+		cr.volumioPushState(cr.stateMachine.getState());
+		await wait(20);
+		assert.strictEqual(cr.pushed[0].title, 'Ed Sheeran - Shape of You');
+		assert.strictEqual(log.length, 0, 'nothing looked up');
+		await p.onStop();
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
+if (process.argv.includes('--live')) {
+	test('live: Deezer / iTunes', async () => {
+		const hit = await lookupCover('Shape of You', 'Ed Sheeran');
+		console.log('  ' + JSON.stringify(hit));
+		assert.ok(hit && /ed sheeran/i.test(hit.artist));
+	});
+}
+
+(async () => {
+	for (const [name, fn] of tests) {
+		try { await fn(); console.log('ok   ' + name); } catch (e) { failures++; console.log('FAIL ' + name + ': ' + e.message); }
+	}
+	console.log(failures ? failures + ' failed' : 'all passed');
+	process.exit(failures ? 1 : 0);
+})();
