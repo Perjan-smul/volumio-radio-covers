@@ -287,6 +287,38 @@ test('plugin: station name from Volumio\'s queue (consume mode), also when start
 	}
 });
 
+test('plugin: after an update, switching it off and on runs the new code', async () => {
+	const fs = require('fs');
+	const os = require('os');
+	const path = require('path');
+	// A copy of the plugin, as Volumio has it installed
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rc-plugin-'));
+	const root = path.join(__dirname, '..');
+	for (const f of ['index.js', 'package.json']) { fs.copyFileSync(path.join(root, f), path.join(dir, f)); }
+	fs.mkdirSync(path.join(dir, 'lib'));
+	for (const f of fs.readdirSync(path.join(root, 'lib'))) { fs.copyFileSync(path.join(root, 'lib', f), path.join(dir, 'lib', f)); }
+	fs.symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));
+	try {
+		const Plugin = require(path.join(dir, 'index.js'));
+		const cr = fakeVolumio(radio('dynamic_break_1'));
+		const p = new Plugin({ coreCommand: cr, logger });
+		p.config = { get: () => undefined, set() {} };
+		await p.onStart();
+		cr.volumioPushState(cr.stateMachine.getState());
+		assert.strictEqual(cr.pushed[0].title, 'Ad break');
+		// The update: new files on disk, index.js stays loaded
+		const core = path.join(dir, 'lib', 'core.js');
+		fs.writeFileSync(core, fs.readFileSync(core, 'utf8').replace("const AD_BREAK = 'Ad break';", "const AD_BREAK = 'Commercial break';"));
+		await p.onStop();
+		await p.onStart();
+		cr.volumioPushState(cr.stateMachine.getState());
+		assert.strictEqual(cr.pushed[cr.pushed.length - 1].title, 'Commercial break', 'the new lib/core.js runs');
+		await p.onStop();
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
 test('plugin: settings off', async () => {
 	const cr = fakeVolumio(radio('Ed Sheeran - Shape of You'));
 	const p = new RadioCovers({ coreCommand: cr, logger });
