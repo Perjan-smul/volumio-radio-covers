@@ -100,6 +100,29 @@ test('shown names: catalogue order and spelling, never its longer or shorter nam
 		{ title: 'Shape of You', artist: 'Ed Sheeran' }, 'wrong guess of the order corrected');
 });
 
+test('names in capitals: McCartney and O\'Connor, Macklemore stays', () => {
+	const { niceCase } = require('../lib/meta');
+	assert.strictEqual(niceCase('PAUL MCCARTNEY'), 'Paul McCartney');
+	assert.strictEqual(niceCase("SINEAD O'CONNOR"), "Sinead O'Connor");
+	assert.strictEqual(niceCase('MACKLEMORE'), 'Macklemore');
+	assert.strictEqual(niceCase('FLEETWOOD MAC'), 'Fleetwood Mac');
+});
+
+test('lookup: the artist\'s own recording before a duet on a compilation', async () => {
+	const fetchFn = async (url) => {
+		const u = new URL(url);
+		if (u.hostname !== 'itunes.apple.com') { throw new Error('Deezer should not be asked'); }
+		return { ok: true, json: async () => ({ results: [
+			{ artistName: 'Paul McCartney', trackName: 'Wonderful Christmastime (Full Length Version)', collectionName: 'McCartney II (Archive Collection)', artworkUrl100: 'https://is1.example/m2/100x100bb.jpg' },
+			{ artistName: 'Paul McCartney, Jimmy Fallon & The Roots', trackName: 'Wonderful Christmastime', collectionName: 'Holidays Rule (Vol. 2)', collectionArtistName: 'Various Artists', artworkUrl100: 'https://is1.example/hr/100x100bb.jpg' },
+		] }) };
+	};
+	const hit = await lookupCover('Paul Mccartney', 'Wonderful Christmastime', { fetch: fetchFn });
+	assert.strictEqual(hit.album, 'McCartney II (Archive Collection)');
+	assert.deepStrictEqual(RadioCovers.shownNames({ title: 'Wonderful Christmastime', artist: 'Paul Mccartney' }, hit),
+		{ title: 'Wonderful Christmastime', artist: 'Paul McCartney' }, 'the catalogue\'s spelling, the stream\'s title');
+});
+
 test('lookup: no unrelated album', async () => {
 	const hit = await lookupCover('Some Artist', 'Breaks', { fetch: fakeFetch(CATALOGUE, []) });
 	assert.strictEqual(hit, null);
