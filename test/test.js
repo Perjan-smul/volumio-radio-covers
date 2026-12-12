@@ -448,6 +448,11 @@ test('plugin: AirPlay album that stays while artists change is a station, also w
 		const s = await play(air('BAND THREE', 'Song C', 'Radio X'));
 		assert.strictEqual(s.title, 'Song C - Band Three', 'three artists under one "album": a station');
 		assert.strictEqual(s.artist, 'Radio X');
+		// Ad break: the cue name as title and the previous song's artist
+		const ad = await play(air('dynamic_break_1', 'Song C', 'Radio X'));
+		assert.strictEqual(ad.title, 'Ad break', 'ad break: "Ad break"');
+		assert.strictEqual(ad.artist, 'Radio X', 'the station below, no stale artist');
+		assert.strictEqual(ad.album, '');
 		// One artist's own album, track after track: stays an album
 		for (const t of ['One', 'Two', 'Three', 'Four']) { await play(air(t, 'Adele', '25')); }
 		assert.strictEqual(cr.pushed[cr.pushed.length - 1].album, '25');
