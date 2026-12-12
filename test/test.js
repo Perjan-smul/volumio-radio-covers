@@ -319,6 +319,41 @@ test('plugin: after an update, switching it off and on runs the new code', async
 	}
 });
 
+test('plugin: AirPlay (e.g. from Music Assistant): cover by artist and title, names tidied', async () => {
+	const air = (title, artist) => ({ status: 'play', service: 'airplay_emulation', trackType: 'airplay', title, artist, album: '', albumart: '/albumart?web=x', uri: '', duration: 0, volatile: true });
+	const cr = fakeVolumio(air('SHAPE OF YOU', 'ED SHEERAN'));
+	const p = new RadioCovers({ coreCommand: cr, logger });
+	p.config = { get: () => undefined, set() {} };
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = fakeFetch(CATALOGUE, []);
+	try {
+		await p.onStart();
+		cr.volumioPushState(cr.stateMachine.getState());
+		let s = cr.pushed[0];
+		assert.strictEqual(s.artist, 'Ed Sheeran');
+		assert.strictEqual(s.albumart, '/albumart?web=x', 'Volumio\'s cover until one is found');
+		await wait(50);
+		s = cr.pushed[cr.pushed.length - 1];
+		assert.strictEqual(s.albumart, 'https://cdn.example/Divide.jpg', 'pushed again with the cover');
+		assert.strictEqual(s.title, 'Shape of You', 'catalogue spelling');
+		// Music Assistant with Qmusic: "Title - ARTIST" split the wrong way round
+		cr.state = Object.assign(air('ED SHEERAN', 'Shape of You'), { album: 'Qmusic non stop' });
+		cr.volumioPushState(cr.stateMachine.getState());
+		s = cr.pushed[cr.pushed.length - 1];
+		assert.strictEqual(s.title, 'Shape of You', 'swapped back: title');
+		assert.strictEqual(s.artist, 'Ed Sheeran', 'swapped back: artist');
+		assert.strictEqual(s.album, 'Qmusic non stop', 'the station stays as album');
+		assert.strictEqual(s.albumart, 'https://cdn.example/Divide.jpg', 'same song: cover from the cache');
+		cr.state = air('Unknown Song', 'Nobody');
+		cr.volumioPushState(cr.stateMachine.getState());
+		await wait(50);
+		assert.strictEqual(cr.pushed[cr.pushed.length - 1].albumart, '/albumart?web=x', 'none found: Volumio\'s own cover stays');
+		await p.onStop();
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
 test('plugin: settings off', async () => {
 	const cr = fakeVolumio(radio('Ed Sheeran - Shape of You'));
 	const p = new RadioCovers({ coreCommand: cr, logger });
