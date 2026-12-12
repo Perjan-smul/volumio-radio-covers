@@ -432,6 +432,32 @@ test('plugin: radio over AirPlay (station as album) shown as web radio; a real a
 	}
 });
 
+test('plugin: AirPlay album that stays while artists change is a station, also with nothing found', async () => {
+	const air = (title, artist, album) => ({ status: 'play', service: 'airplay_emulation', trackType: 'airplay', title, artist, album, albumart: '/albumart', uri: '', duration: 200, volatile: true });
+	const store = {};
+	const cr = fakeVolumio(air('x', 'y', 'z'));
+	const p = new RadioCovers({ coreCommand: cr, logger });
+	p.config = { get: (k) => store[k], set: (k, v) => { store[k] = v; } };
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = fakeFetch([], []); // the catalogue finds nothing
+	const play = async (st) => { cr.state = st; cr.volumioPushState(cr.stateMachine.getState()); await wait(20); return cr.pushed[cr.pushed.length - 1]; };
+	try {
+		await p.onStart();
+		await play(air('BAND ONE', 'Song A', 'Radio X'));
+		await play(air('BAND TWO', 'Song B', 'Radio X'));
+		const s = await play(air('BAND THREE', 'Song C', 'Radio X'));
+		assert.strictEqual(s.title, 'Song C - Band Three', 'three artists under one "album": a station');
+		assert.strictEqual(s.artist, 'Radio X');
+		// One artist's own album, track after track: stays an album
+		for (const t of ['One', 'Two', 'Three', 'Four']) { await play(air(t, 'Adele', '25')); }
+		assert.strictEqual(cr.pushed[cr.pushed.length - 1].album, '25');
+		assert.strictEqual(cr.pushed[cr.pushed.length - 1].artist, 'Adele');
+		await p.onStop();
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
 test('plugin: settings off', async () => {
 	const cr = fakeVolumio(radio('Ed Sheeran - Shape of You'));
 	const p = new RadioCovers({ coreCommand: cr, logger });
