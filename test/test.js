@@ -354,6 +354,46 @@ test('plugin: AirPlay (e.g. from Music Assistant): cover by artist and title, na
 	}
 });
 
+test('plugin: learns a station\'s order ("Title - Artist" without capitals) and keeps it', async () => {
+	const catalogue = [
+		{ artist: 'Ed Sheeran', title: 'Shape of You', album: 'Divide' },
+		{ artist: 'Adele', title: 'Hello', album: '25' },
+		{ artist: 'Coldplay', title: 'Yellow', album: 'Parachutes' },
+	];
+	const store = {};
+	const config = { get: (k) => store[k], set: (k, v) => { store[k] = v; } };
+	const cr = fakeVolumio(radio('x'));
+	const p = new RadioCovers({ coreCommand: cr, logger });
+	p.config = config;
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = fakeFetch(catalogue, []);
+	const play = async (title) => { cr.state = radio(title); cr.volumioPushState(cr.stateMachine.getState()); await wait(30); return cr.pushed[cr.pushed.length - 1]; };
+	try {
+		await p.onStart();
+		// Before it knows: "Title - Artist" taken as "Artist - Title", the catalogue corrects each found song
+		let s = await play('Unknown Tune - Some Band');
+		assert.strictEqual(s.title, 'Some Band - Unknown Tune', 'not known yet, not found: first part taken as artist (wrong for this station)');
+		for (const t of ['Shape of You - Ed Sheeran', 'Hello - Adele', 'Yellow - Coldplay']) {
+			s = await play(t);
+			assert.strictEqual(s.title, t, 'found: shown in the right order (' + t + ')');
+		}
+		assert.strictEqual(p.learnedOrder('radio:Qmusic'), 'reversed', 'three found the other way round: learned');
+		// Now a song it cannot find is put in the station's order too
+		s = await play('Brand New Song - Unknown Band');
+		assert.strictEqual(s.title, 'Brand New Song - Unknown Band', '"Title - Artist" kept as the station sends it');
+		assert.ok(JSON.parse(store.station_orders)['radio:Qmusic'].reversed >= 3, 'saved in the settings');
+		await p.onStop();
+		// After a restart of Volumio: a new plugin instance reads it back
+		const p2 = new RadioCovers({ coreCommand: cr, logger });
+		p2.config = config;
+		await p2.onStart();
+		assert.strictEqual(p2.learnedOrder('radio:Qmusic'), 'reversed', 'kept over a restart');
+		await p2.onStop();
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
 test('plugin: settings off', async () => {
 	const cr = fakeVolumio(radio('Ed Sheeran - Shape of You'));
 	const p = new RadioCovers({ coreCommand: cr, logger });
