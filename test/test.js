@@ -394,6 +394,44 @@ test('plugin: learns a station\'s order ("Title - Artist" without capitals) and 
 	}
 });
 
+test('plugin: radio over AirPlay (station as album) shown as web radio; a real album left alone', async () => {
+	const catalogue = [
+		{ artist: 'Ed Sheeran', title: 'Shape of You', album: 'Divide' },
+		{ artist: 'Adele', title: 'Hello', album: '25' },
+		{ artist: 'Coldplay', title: 'Yellow', album: 'Parachutes' },
+	];
+	const air = (title, artist, album) => ({ status: 'play', service: 'airplay_emulation', trackType: 'airplay', title, artist, album, albumart: '/albumart', uri: '', duration: 200, volatile: true });
+	const store = {};
+	const cr = fakeVolumio(air('x', 'y', 'z'));
+	const p = new RadioCovers({ coreCommand: cr, logger });
+	p.config = { get: (k) => store[k], set: (k, v) => { store[k] = v; } };
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = fakeFetch(catalogue, []);
+	const play = async (st) => { cr.state = st; cr.volumioPushState(cr.stateMachine.getState()); await wait(30); return cr.pushed[cr.pushed.length - 1]; };
+	try {
+		await p.onStart();
+		// Music Assistant: the station as album, the songs from other albums
+		let s = await play(air('ED SHEERAN', 'Shape of You', 'Qmusic non stop'));
+		assert.strictEqual(s.title, 'Shape of You', 'not known yet as a station: AirPlay fields');
+		await play(air('ADELE', 'Hello', 'Qmusic non stop'));
+		await play(air('COLDPLAY', 'Yellow', 'Qmusic non stop'));
+		s = await play(air('ED SHEERAN', 'Shape of You', 'Qmusic non stop'));
+		assert.strictEqual(s.title, 'Shape of You - Ed Sheeran', 'known as a station: "Title - Artist"');
+		assert.strictEqual(s.artist, 'Qmusic non stop', 'the station on the line below');
+		assert.strictEqual(s.album, '', 'no album next to it');
+		// An iPhone playing the real album: left as AirPlay sends it
+		await play(air('Hello', 'Adele', '25'));
+		await play(air('Hello', 'Adele', '25'));
+		s = await play(air('Hello', 'Adele', '25'));
+		assert.strictEqual(s.title, 'Hello');
+		assert.strictEqual(s.artist, 'Adele');
+		assert.strictEqual(s.album, '25');
+		await p.onStop();
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
 test('plugin: settings off', async () => {
 	const cr = fakeVolumio(radio('Ed Sheeran - Shape of You'));
 	const p = new RadioCovers({ coreCommand: cr, logger });
