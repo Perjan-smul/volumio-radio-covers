@@ -123,6 +123,24 @@ test('lookup: the artist\'s own recording before a duet on a compilation', async
 		{ title: 'Wonderful Christmastime', artist: 'Paul McCartney' }, 'the catalogue\'s spelling, the stream\'s title');
 });
 
+test('lookup: the store of the listener\'s country, and Deezer when iTunes has only a live version', async () => {
+	const urls = [];
+	const fetchFn = async (url) => {
+		urls.push(url);
+		const u = new URL(url);
+		if (u.hostname === 'itunes.apple.com') {
+			return { ok: true, json: async () => ({ results: [
+				{ artistName: 'BLØF', trackName: 'Harder Dan Ik Hebben Kan (Live op Concert at SEA 2023)', collectionName: 'Live Op Concert At Sea 2023', artworkUrl100: 'https://is1.example/live/100x100bb.jpg' },
+			] }) };
+		}
+		return { ok: true, json: async () => ({ data: [{ title: 'Harder Dan Ik Hebben Kan', artist: { name: 'BLØF' }, album: { title: 'Boven', cover_xl: 'https://dz.example/boven.jpg' } }] }) };
+	};
+	const hit = await lookupCover('BLØF', 'Harder Dan Ik Hebben Kan', { fetch: fetchFn, country: 'NL' });
+	assert.ok(urls[0].includes('country=NL'), 'Dutch iTunes store');
+	assert.strictEqual(hit.source, 'Deezer');
+	assert.strictEqual(hit.album, 'Boven', 'the studio album, not the live one');
+});
+
 test('lookup: no unrelated album', async () => {
 	const hit = await lookupCover('Some Artist', 'Breaks', { fetch: fakeFetch(CATALOGUE, []) });
 	assert.strictEqual(hit, null);
