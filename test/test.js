@@ -481,6 +481,34 @@ test('plugin: AirPlay album that stays while artists change is a station, also w
 	}
 });
 
+test('plugin: a song not found is looked up again when it comes by again, not while it plays', async () => {
+	const log = [];
+	let catalogue = [];
+	const cr = fakeVolumio(radio('Brand New - Some Artist'));
+	const p = new RadioCovers({ coreCommand: cr, logger });
+	p.config = { get: () => undefined, set() {} };
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = (url, o) => fakeFetch(catalogue, log)(url, o);
+	const play = async (title) => { cr.state = radio(title); cr.volumioPushState(cr.stateMachine.getState()); await wait(30); return cr.pushed[cr.pushed.length - 1]; };
+	try {
+		await p.onStart();
+		await play('Brand New - Some Artist');
+		const asked = log.length;
+		assert.ok(asked > 0, 'looked up');
+		await play('Brand New - Some Artist');
+		await play('Brand New - Some Artist');
+		assert.strictEqual(log.length, asked, 'not again while it plays');
+		await play('Shape of You - Ed Sheeran');
+		// Meanwhile the catalogue got the song
+		catalogue = [{ artist: 'Some Artist', title: 'Brand New', album: 'Fresh' }];
+		const s = await play('Brand New - Some Artist');
+		assert.strictEqual(s.albumart, 'https://cdn.example/Fresh.jpg', 'next time it comes by: looked up again and found');
+		await p.onStop();
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
 test('plugin: settings off', async () => {
 	const cr = fakeVolumio(radio('Ed Sheeran - Shape of You'));
 	const p = new RadioCovers({ coreCommand: cr, logger });
