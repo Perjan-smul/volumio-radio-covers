@@ -18,3 +18,27 @@ Radio Covers grows into an extension of Volumio's own cover search. Decided:
 
 Open: a separate on/off switch for other sources (now under "Album covers"); the settings texts
 of the 28 other languages still describe the radio-only behaviour.
+
+## How it works
+
+- **Where it sits.** The plugin wraps `commandRouter.volumioPushState` and `volumioGetState`,
+  through which Volumio hands the player state to its interfaces and clients, and changes a copy
+  of the state. Volumio's state machine, queue and files are not changed; stopping the plugin
+  puts Volumio's own functions back.
+- **Updates without a restart.** `index.js` only starts and stops the plugin and keeps its
+  settings; the logic is in `lib/core.js`, which it loads afresh with the rest of `lib/` each
+  time the plugin is switched on.
+- **No cover in Volumio?** The plugin asks Volumio's own albumart service on the player for the
+  state's `/albumart` address and compares the answer with the default picture it sends when it
+  has none (`/volumio/app/plugins/miscellanea/albumart/default.jpg`). A source's icon or no
+  albumart counts as none; an http address (a service's own cover) as a cover.
+- **Lookups.** iTunes in the store of the country of Volumio's language (the US store lacks many
+  other countries' songs), then Deezer, which also gets the last word when iTunes has only
+  another recording (live, remix). A result counts only when artist and title (or album) both
+  match; the song itself on its own album wins over live versions, remixes, singles collections
+  and deluxe editions. Covers found are remembered; a song for which none was found is looked up
+  again the next time it comes by (once while it plays).
+- **Stations.** The station's name comes from Volumio's queue (consume mode keeps it), else from
+  the start of the stream, else from the stream's icy-name. Each station's order of artist and
+  title, and whether an AirPlay "album" is a station (it stays while artists change, or the songs
+  found come from other albums), are learned (three songs, 80 %) and kept in the settings.
