@@ -509,6 +509,65 @@ test('plugin: a song not found is looked up again when it comes by again, not wh
 	}
 });
 
+test('extended: own files without a cover get the album\'s cover; Volumio\'s own cover is never replaced', async () => {
+	const DEFAULT = Buffer.from('volumio-default-picture');
+	const asked = [];
+	const fetchFn = async (url) => {
+		const u = new URL(url);
+		asked.push(u.hostname + u.pathname + (u.searchParams.get('entity') ? '?' + u.searchParams.get('entity') : ''));
+		if (u.hostname === '127.0.0.1') {
+			// Volumio's albumart service: a real cover for the album with a cover.jpg, the default for the other
+			const has = decodeURIComponent(url).includes('With Cover');
+			const body = has ? Buffer.from('a-real-cover') : DEFAULT;
+			return { ok: true, arrayBuffer: async () => body.buffer.slice(body.byteOffset, body.byteOffset + body.length) };
+		}
+		if (u.hostname === 'itunes.apple.com' && u.searchParams.get('entity') === 'album') {
+			return { ok: true, json: async () => ({ results: [
+				{ artistName: 'Adele', collectionName: '25 (Deluxe Edition)', artworkUrl100: 'https://is1.example/25deluxe/100x100bb.jpg' },
+				{ artistName: 'Adele', collectionName: '25', artworkUrl100: 'https://is1.example/25/100x100bb.jpg' },
+			] }) };
+		}
+		if (u.hostname === 'itunes.apple.com') {
+			return { ok: true, json: async () => ({ results: [{ artistName: 'Some Band', trackName: 'Some Song', collectionName: 'Some Album', artworkUrl100: 'https://is1.example/bt/100x100bb.jpg' }] }) };
+		}
+		return { ok: true, json: async () => ({ data: [] }) };
+	};
+	const own = (title, album, albumart) => ({ status: 'play', service: 'mpd', trackType: 'flac', title, artist: 'Adele', album, albumart, uri: 'NAS/Music/Adele/' + album + '/' + title + '.flac', duration: 300, volatile: false });
+	const cr = fakeVolumio(own('Hello', '25', '/albumart?web=Adele/25/extralarge&path=NAS%2FMusic%2FAdele%2F25'));
+	const p = new RadioCovers({ coreCommand: cr, logger });
+	p.config = { get: () => undefined, set() {} };
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = fetchFn;
+	const play = async (st) => { cr.state = st; cr.volumioPushState(cr.stateMachine.getState()); await wait(40); return cr.pushed[cr.pushed.length - 1]; };
+	try {
+		await p.onStart();
+		p.defaultArtBytes = DEFAULT;
+		let s = await play(own('Hello', '25', '/albumart?web=Adele/25/extralarge&path=NAS%2FMusic%2FAdele%2F25'));
+		assert.strictEqual(s.albumart, 'https://is1.example/25/1000x1000bb.jpg', 'filled in by artist + album, the album of exactly that name');
+		assert.strictEqual(s.title, 'Hello', 'title unchanged');
+		assert.strictEqual(s.artist, 'Adele');
+		const albumLookups = asked.filter((a) => a.endsWith('?album')).length;
+		s = await play(own('Send My Love', '25', '/albumart?web=Adele/25/extralarge&path=NAS%2FMusic%2FAdele%2F25'));
+		assert.strictEqual(s.albumart, 'https://is1.example/25/1000x1000bb.jpg', 'the next track of the album: same cover');
+		assert.strictEqual(asked.filter((a) => a.endsWith('?album')).length, albumLookups, 'no new lookup for the same album');
+		// An album Volumio has a cover for: left alone
+		const withCover = '/albumart?web=Adele/With Cover/extralarge&path=NAS%2FMusic%2FAdele%2FWith Cover';
+		s = await play(own('Rolling', 'With Cover', withCover));
+		assert.strictEqual(s.albumart, withCover, 'Volumio\'s own cover is never replaced');
+		// A service's own cover (Spotify etc.): left alone, not even checked
+		const spotify = { status: 'play', service: 'spop', trackType: 'spotify', title: 'Hello', artist: 'Adele', album: '25', albumart: 'https://i.scdn.co/image/abc', uri: 'spotify:track:1', duration: 300, volatile: true };
+		s = await play(spotify);
+		assert.strictEqual(s.albumart, 'https://i.scdn.co/image/abc');
+		// Another source with only an icon (e.g. Bluetooth): filled in by artist + title
+		const bt = { status: 'play', service: 'bluetooth', trackType: 'bluetooth', title: 'Some Song', artist: 'Some Band', album: '', albumart: '/albumart?sourceicon=music_service/bluetooth/icon.png', uri: '', duration: 0, volatile: true };
+		s = await play(bt);
+		assert.strictEqual(s.albumart, 'https://is1.example/bt/1000x1000bb.jpg', 'other source: by artist + title');
+		await p.onStop();
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
 test('plugin: settings off', async () => {
 	const cr = fakeVolumio(radio('Ed Sheeran - Shape of You'));
 	const p = new RadioCovers({ coreCommand: cr, logger });

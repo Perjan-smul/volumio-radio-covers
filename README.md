@@ -1,7 +1,14 @@
-# Radio Covers for Volumio
+# Extended Cover Finder for Volumio
 
-The album cover of the song a web radio station plays, instead of the station logo, and the
-stream title as artist and title.
+An extension of Volumio's own cover search, and better web radio. (Installed as `radio_covers`;
+it started as Radio Covers.)
+
+**Covers where Volumio has none.** Volumio looks for a cover in the music folder, in the file and
+online by artist and album. Where it finds none (its albumart service sends its default picture,
+or only a source's icon), the plugin looks one up at iTunes (in the store of the country of
+Volumio's language), then Deezer: own music files by artist and album, so every track of an album
+gets the same cover; other sources such as Bluetooth or DLNA/UPnP by artist and title. **Volumio's
+own covers are never replaced**, and a service's own cover (Spotify, Qobuz, ...) is left alone.
 
 Volumio shows a web radio stream with the station logo and the stream title as it comes
 ("Artist - Title"). With this plugin, for web radio only:
