@@ -396,6 +396,13 @@ test('plugin: learns a station\'s order ("Title - Artist" without capitals) and 
 			assert.strictEqual(s.title, t, 'found: shown in the right order (' + t + ')');
 		}
 		assert.strictEqual(p.learnedOrder('radio:Qmusic'), 'reversed', 'three found the other way round: learned');
+		// Once known, more songs of the station write nothing to the player's storage
+		let writes = 0;
+		const set = config.set;
+		config.set = (k, v) => { writes++; set(k, v); };
+		for (const t of ['Hello - Adele', 'Yellow - Coldplay', 'Shape of You - Ed Sheeran']) { p.cache.clear(); await play(t); }
+		assert.strictEqual(writes, 0, 'no writes once the order is known');
+		config.set = set;
 		// Now a song it cannot find is put in the station's order too
 		s = await play('Brand New Song - Unknown Band');
 		assert.strictEqual(s.title, 'Brand New Song - Unknown Band', '"Title - Artist" kept as the station sends it');
