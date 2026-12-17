@@ -26,6 +26,41 @@ test('songs and not songs', () => {
 	for (const t of noise) { assert.strictEqual(isSong(t, 'Qmusic'), false, t); }
 });
 
+test('weather, traffic and news words: not sure, the catalogue decides', () => {
+	for (const t of ['Crowded House - Weather With You', 'Mac Miller - Good News', 'Traffic - Dear Mr. Fantasy', 'ANP - Nieuws']) {
+		assert.strictEqual(isSong(t, 'Qmusic'), false, t);
+		assert.strictEqual(isSong(t, 'Qmusic', true), true, t + ' (lenient)');
+	}
+	for (const t of ['Song - Spot', 'Qmusic - Reclame', 'dynamic_break_1', 'Qmusic']) { assert.strictEqual(isSong(t, 'Qmusic', true), false, t + ' (lenient)'); }
+});
+
+test('plugin: a weather, traffic or news word is a song only when the catalogue knows it', async () => {
+	const catalogue = [{ artist: 'Crowded House', title: 'Weather With You', album: 'Woodface' }, { artist: 'Traffic', title: 'Dear Mr. Fantasy', album: 'Mr. Fantasy' }];
+	const cr = fakeVolumio(radio('Crowded House - Weather With You'));
+	const p = new RadioCovers({ coreCommand: cr, logger });
+	p.config = { get: () => undefined, set() {} };
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = fakeFetch(catalogue, []);
+	const play = async (title) => { cr.state = radio(title); cr.volumioPushState(cr.stateMachine.getState()); await wait(50); return cr.pushed[cr.pushed.length - 1]; };
+	try {
+		await p.onStart();
+		let s = await play('Crowded House - Weather With You');
+		assert.strictEqual(s.albumart, 'https://cdn.example/Woodface.jpg', 'found: a song with its cover');
+		assert.strictEqual(s.title, 'Weather With You - Crowded House');
+		s = await play('Traffic - Dear Mr. Fantasy');
+		assert.strictEqual(s.albumart, 'https://cdn.example/Mr. Fantasy.jpg', 'the band Traffic');
+		const before = cr.pushed.length;
+		s = await play('ANP - Nieuws');
+		assert.strictEqual(s.title, 'ANP - Nieuws', 'not found: shown as the station sends it');
+		assert.strictEqual(s.artist, 'Qmusic', 'the station below');
+		assert.strictEqual(s.albumart, '/albumart?web=qmusic', 'station logo');
+		assert.strictEqual(cr.pushed.length, before + 1, 'no second push');
+		await p.onStop();
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
 test('ad breaks', () => {
 	for (const t of ['dynamic_break_1', 'commercial-in', 'ADBREAK_END', 'Commercial', 'Reclame', 'Werbung', 'Qmusic - Reclame', 'Song - Spot']) { assert.strictEqual(isAdBreak(t), true, t); }
 	for (const t of ['ANP - Nieuws', 'Jingle Qmusic', 'Adele - Spotlight', 'Qmusic']) { assert.strictEqual(isAdBreak(t), false, t); }
