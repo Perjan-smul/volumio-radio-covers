@@ -569,6 +569,13 @@ test('extended: own files without a cover get the album\'s cover; Volumio\'s own
 		const bt = { status: 'play', service: 'bluetooth', trackType: 'bluetooth', title: 'Some Song', artist: 'Some Band', album: '', albumart: '/albumart?sourceicon=music_service/bluetooth/icon.png', uri: '', duration: 0, volatile: true };
 		s = await play(bt);
 		assert.strictEqual(s.albumart, 'https://is1.example/bt/1000x1000bb.jpg', 'other source: by artist + title');
+		// An own file whose album is not found (missing or wrong in the tags): by artist + title
+		const wrong = { status: 'play', service: 'mpd', trackType: 'mp3', title: 'Some Song', artist: 'Some Band', album: 'Unknown Album', albumart: '/albumart?web=Some Band/Unknown Album/extralarge', uri: 'NAS/Music/x.mp3', duration: 200, volatile: false };
+		p.cache.clear();
+		await play(wrong);
+		await wait(40);
+		s = cr.pushed[cr.pushed.length - 1];
+		assert.strictEqual(s.albumart, 'https://is1.example/bt/1000x1000bb.jpg', 'album not found: by artist + title');
 		await p.onStop();
 	} finally {
 		globalThis.fetch = realFetch;
