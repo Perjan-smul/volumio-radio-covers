@@ -617,6 +617,46 @@ test('extended: own files without a cover get the album\'s cover; Volumio\'s own
 	}
 });
 
+test('plugin: another plugin wrapping the same functions, in either order', async () => {
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = fakeFetch(CATALOGUE, []);
+	const other = (cr) => { const push = cr.volumioPushState; const get = cr.volumioGetState;
+		cr.volumioPushState = function (s) { return push.call(cr, Object.assign({}, s, { other: true })); };
+		cr.volumioGetState = function () { return Object.assign(get.call(cr), { other: true }); }; };
+	try {
+		// Ours first, then the other one, ours stopped and started again while the other stays
+		let cr = fakeVolumio(radio('Shape of You - ED SHEERAN'));
+		let p = new RadioCovers({ coreCommand: cr, logger });
+		p.config = { get: () => undefined, set() {} };
+		await p.onStart();
+		other(cr);
+		await p.onStop();
+		cr.volumioPushState(cr.stateMachine.getState());
+		let s = cr.pushed[cr.pushed.length - 1];
+		assert.strictEqual(s.title, 'Shape of You - ED SHEERAN', 'stopped: passed on unchanged');
+		assert.strictEqual(s.other, true, 'the other plugin still works');
+		assert.strictEqual(cr.volumioGetState().other, true);
+		await p.onStart();
+		cr.volumioPushState(cr.stateMachine.getState());
+		s = cr.pushed[cr.pushed.length - 1];
+		assert.strictEqual(s.title, 'Shape of You - Ed Sheeran', 'started again: ours again, once');
+		assert.strictEqual(s.other, true);
+		await p.onStop();
+		// The other one first, then ours: stopping ours gives back the other one's
+		cr = fakeVolumio(radio('Shape of You - ED SHEERAN'));
+		other(cr);
+		const theirs = cr.volumioPushState;
+		p = new RadioCovers({ coreCommand: cr, logger });
+		p.config = { get: () => undefined, set() {} };
+		await p.onStart();
+		await p.onStop();
+		assert.strictEqual(cr.volumioPushState, theirs, 'the other plugin\'s function back');
+		await wait(50);
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
 test('plugin: settings off', async () => {
 	const cr = fakeVolumio(radio('Ed Sheeran - Shape of You'));
 	const p = new RadioCovers({ coreCommand: cr, logger });
