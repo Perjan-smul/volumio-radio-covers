@@ -8,7 +8,7 @@
 	"SAVE": "Spara",
 	"COVERS": {
 		"LABEL": "Albumomslag",
-		"DOC": "Fyller i omslag där Volumio saknar dem: egna musikfiler efter artist och album, webbradio och andra källor efter artist och titel. Volumios egna omslag ersätts aldrig. Endast artist, titel och album skickas till iTunes eller Deezer."
+		"DOC": "Fyller i omslag där Volumio saknar dem: egna musikfiler efter artist och album, webbradio och andra källor efter artist och titel. Volumios egna omslag ersätts aldrig. Endast artist, titel och album skickas till iTunes eller MusicBrainz."
 	},
 	"SPLIT": {
 		"LABEL": "Snygg titel",

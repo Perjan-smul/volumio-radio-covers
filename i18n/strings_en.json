@@ -8,7 +8,7 @@
 	"SAVE": "Save",
 	"COVERS": {
 		"LABEL": "Album covers",
-		"DOC": "Fill in covers where Volumio has none: own music files by artist and album, web radio and other sources by artist and title. Volumio's own covers are never replaced. Only artist, title and album are sent to iTunes or Deezer."
+		"DOC": "Fill in covers where Volumio has none: own music files by artist and album, web radio and other sources by artist and title. Volumio's own covers are never replaced. Only artist, title and album are sent to iTunes or MusicBrainz."
 	},
 	"SPLIT": {
 		"LABEL": "Tidy title",

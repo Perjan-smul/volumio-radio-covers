@@ -8,7 +8,7 @@
 	"SAVE": "Salva",
 	"COVERS": {
 		"LABEL": "Copertine degli album",
-		"DOC": "Aggiunge le copertine dove Volumio non ne ha: i tuoi file musicali per artista e album, la radio web e le altre sorgenti per artista e titolo. Le copertine di Volumio non vengono mai sostituite. A iTunes o Deezer vengono inviati solo artista, titolo e album."
+		"DOC": "Aggiunge le copertine dove Volumio non ne ha: i tuoi file musicali per artista e album, la radio web e le altre sorgenti per artista e titolo. Le copertine di Volumio non vengono mai sostituite. A iTunes o MusicBrainz vengono inviati solo artista, titolo e album."
 	},
 	"SPLIT": {
 		"LABEL": "Titolo in ordine",

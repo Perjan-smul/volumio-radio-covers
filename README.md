@@ -6,7 +6,7 @@ started as Radio Covers.)
 ## What it does
 
 - **Fills in missing covers.** Volumio looks for a cover in the music folder, in the file and
-  online. Where it finds none, the plugin looks one up at iTunes, then Deezer: own music files by
+  online. Where it finds none, the plugin looks one up at iTunes, then MusicBrainz: own music files by
   artist and album (every track of an album gets the same cover), other sources such as Bluetooth
   or DLNA/UPnP by artist and title. **Volumio's own covers are never replaced**, nor a service's
   own cover (Spotify, Qobuz, ...).
@@ -19,8 +19,9 @@ started as Radio Covers.)
 
 ## Privacy
 
-Only the artist, title and album of what plays are sent to iTunes and Deezer, to find a cover. No
-account or key is needed, and nothing else leaves the player.
+Only the artist, title and album of what plays are sent to iTunes and MusicBrainz (with its
+Cover Art Archive), to find a cover. No account or key is needed, and nothing else leaves the
+player. MusicBrainz is told the plugin's name and the address of this repository, as it asks.
 
 ## Settings
 
@@ -51,7 +52,7 @@ Enable it under Plugins > Installed plugins. After an update, switch it off and 
 ## Development
 
 `npm install && npm test` runs the tests (no player needed; `--live` also asks the real iTunes
-and Deezer). How it works inside: see [PLAN.md](PLAN.md).
+and MusicBrainz). How it works inside: see [PLAN.md](PLAN.md).
 
 ## License
 

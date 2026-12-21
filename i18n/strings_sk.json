@@ -8,7 +8,7 @@
 	"SAVE": "Uložiť",
 	"COVERS": {
 		"LABEL": "Obaly albumov",
-		"DOC": "Doplní obaly tam, kde ich Volumio nemá: vlastné hudobné súbory podľa interpreta a albumu, internetové rádio a ďalšie zdroje podľa interpreta a názvu. Vlastné obaly Volumia sa nikdy nenahrádzajú. Do iTunes alebo Deezeru sa posiela len interpret, názov a album."
+		"DOC": "Doplní obaly tam, kde ich Volumio nemá: vlastné hudobné súbory podľa interpreta a albumu, internetové rádio a ďalšie zdroje podľa interpreta a názvu. Vlastné obaly Volumia sa nikdy nenahrádzajú. Do iTunes alebo MusicBrainz sa posiela len interpret, názov a album."
 	},
 	"SPLIT": {
 		"LABEL": "Upravený názov",

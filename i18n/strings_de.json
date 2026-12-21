@@ -8,7 +8,7 @@
 	"SAVE": "Speichern",
 	"COVERS": {
 		"LABEL": "Albumcover",
-		"DOC": "Ergänzt Cover, wo Volumio keines hat: eigene Musikdateien nach Interpret und Album, Webradio und andere Quellen nach Interpret und Titel. Volumios eigene Cover werden nie ersetzt. Nur Interpret, Titel und Album werden an iTunes oder Deezer gesendet."
+		"DOC": "Ergänzt Cover, wo Volumio keines hat: eigene Musikdateien nach Interpret und Album, Webradio und andere Quellen nach Interpret und Titel. Volumios eigene Cover werden nie ersetzt. Nur Interpret, Titel und Album werden an iTunes oder MusicBrainz gesendet."
 	},
 	"SPLIT": {
 		"LABEL": "Titel aufräumen",

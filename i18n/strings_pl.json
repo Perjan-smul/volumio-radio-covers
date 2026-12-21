@@ -8,7 +8,7 @@
 	"SAVE": "Zapisz",
 	"COVERS": {
 		"LABEL": "Okładki albumów",
-		"DOC": "Uzupełnia okładki tam, gdzie Volumio ich nie ma: własne pliki muzyczne według wykonawcy i albumu, radio internetowe i inne źródła według wykonawcy i tytułu. Własne okładki Volumio nigdy nie są zastępowane. Do iTunes lub Deezera wysyłane są tylko wykonawca, tytuł i album."
+		"DOC": "Uzupełnia okładki tam, gdzie Volumio ich nie ma: własne pliki muzyczne według wykonawcy i albumu, radio internetowe i inne źródła według wykonawcy i tytułu. Własne okładki Volumio nigdy nie są zastępowane. Do iTunes lub MusicBrainz wysyłane są tylko wykonawca, tytuł i album."
 	},
 	"SPLIT": {
 		"LABEL": "Uporządkowany tytuł",

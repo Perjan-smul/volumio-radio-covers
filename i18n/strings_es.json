@@ -8,7 +8,7 @@
 	"SAVE": "Guardar",
 	"COVERS": {
 		"LABEL": "Portadas de álbum",
-		"DOC": "Completa las portadas donde Volumio no tiene ninguna: tus archivos de música por artista y álbum, la radio web y otras fuentes por artista y título. Las portadas propias de Volumio nunca se sustituyen. Solo se envían el artista, el título y el álbum a iTunes o Deezer."
+		"DOC": "Completa las portadas donde Volumio no tiene ninguna: tus archivos de música por artista y álbum, la radio web y otras fuentes por artista y título. Las portadas propias de Volumio nunca se sustituyen. Solo se envían el artista, el título y el álbum a iTunes o MusicBrainz."
 	},
 	"SPLIT": {
 		"LABEL": "Título ordenado",

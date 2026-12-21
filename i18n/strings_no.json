@@ -8,7 +8,7 @@
 	"SAVE": "Lagre",
 	"COVERS": {
 		"LABEL": "Albumcovere",
-		"DOC": "Fyller inn covere der Volumio ikke har noen: egne musikkfiler etter artist og album, nettradio og andre kilder etter artist og tittel. Volumios egne covere erstattes aldri. Bare artist, tittel og album sendes til iTunes eller Deezer."
+		"DOC": "Fyller inn covere der Volumio ikke har noen: egne musikkfiler etter artist og album, nettradio og andre kilder etter artist og tittel. Volumios egne covere erstattes aldri. Bare artist, tittel og album sendes til iTunes eller MusicBrainz."
 	},
 	"SPLIT": {
 		"LABEL": "Ryddig tittel",

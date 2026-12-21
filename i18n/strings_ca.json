@@ -8,7 +8,7 @@
 	"SAVE": "Desa",
 	"COVERS": {
 		"LABEL": "Portades d'àlbum",
-		"DOC": "Completa les portades on Volumio no en té: els teus fitxers de música per artista i àlbum, la ràdio web i altres fonts per artista i títol. Les portades pròpies de Volumio no se substitueixen mai. Només s'envien l'artista, el títol i l'àlbum a iTunes o Deezer."
+		"DOC": "Completa les portades on Volumio no en té: els teus fitxers de música per artista i àlbum, la ràdio web i altres fonts per artista i títol. Les portades pròpies de Volumio no se substitueixen mai. Només s'envien l'artista, el títol i l'àlbum a iTunes o MusicBrainz."
 	},
 	"SPLIT": {
 		"LABEL": "Títol endreçat",

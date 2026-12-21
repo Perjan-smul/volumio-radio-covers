@@ -8,7 +8,7 @@
 	"SAVE": "Opslaan",
 	"COVERS": {
 		"LABEL": "Albumhoezen",
-		"DOC": "Vul hoezen aan waar Volumio er geen heeft: eigen muziekbestanden op artiest en album, webradio en andere bronnen op artiest en titel. Volumio's eigen hoezen worden nooit vervangen. Alleen artiest, titel en album gaan naar iTunes of Deezer."
+		"DOC": "Vul hoezen aan waar Volumio er geen heeft: eigen muziekbestanden op artiest en album, webradio en andere bronnen op artiest en titel. Volumio's eigen hoezen worden nooit vervangen. Alleen artiest, titel en album gaan naar iTunes of MusicBrainz."
 	},
 	"SPLIT": {
 		"LABEL": "Titel netjes",

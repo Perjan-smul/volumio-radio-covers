@@ -8,7 +8,7 @@
 	"SAVE": "Mentés",
 	"COVERS": {
 		"LABEL": "Albumborítók",
-		"DOC": "Pótolja a borítókat, ahol a Volumiónak nincs: a saját zenefájlokat előadó és album, a webrádiót és más forrásokat előadó és cím alapján. A Volumio saját borítóit sosem cseréli le. Csak az előadó, a cím és az album kerül elküldésre az iTunes vagy a Deezer felé."
+		"DOC": "Pótolja a borítókat, ahol a Volumiónak nincs: a saját zenefájlokat előadó és album, a webrádiót és más forrásokat előadó és cím alapján. A Volumio saját borítóit sosem cseréli le. Csak az előadó, a cím és az album kerül elküldésre az iTunes vagy a MusicBrainz felé."
 	},
 	"SPLIT": {
 		"LABEL": "Rendezett cím",

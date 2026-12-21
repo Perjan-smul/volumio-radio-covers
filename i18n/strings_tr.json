@@ -8,7 +8,7 @@
 	"SAVE": "Kaydet",
 	"COVERS": {
 		"LABEL": "Albüm kapakları",
-		"DOC": "Volumio'nun kapağı olmadığı yerlerde kapak ekler: kendi müzik dosyalarınız sanatçı ve albüme, web radyosu ve diğer kaynaklar sanatçı ve başlığa göre. Volumio'nun kendi kapakları asla değiştirilmez. iTunes veya Deezer'a yalnızca sanatçı, başlık ve albüm gönderilir."
+		"DOC": "Volumio'nun kapağı olmadığı yerlerde kapak ekler: kendi müzik dosyalarınız sanatçı ve albüme, web radyosu ve diğer kaynaklar sanatçı ve başlığa göre. Volumio'nun kendi kapakları asla değiştirilmez. iTunes veya MusicBrainz'e yalnızca sanatçı, başlık ve albüm gönderilir."
 	},
 	"SPLIT": {
 		"LABEL": "Düzenli başlık",

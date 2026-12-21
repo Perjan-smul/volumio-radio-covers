@@ -8,7 +8,7 @@
 	"SAVE": "Spremi",
 	"COVERS": {
 		"LABEL": "Omoti albuma",
-		"DOC": "Dopunjuje omote gdje ih Volumio nema: vlastite glazbene datoteke prema izvođaču i albumu, web radio i ostale izvore prema izvođaču i naslovu. Volumijevi vlastiti omoti nikad se ne zamjenjuju. Na iTunes ili Deezer šalju se samo izvođač, naslov i album."
+		"DOC": "Dopunjuje omote gdje ih Volumio nema: vlastite glazbene datoteke prema izvođaču i albumu, web radio i ostale izvore prema izvođaču i naslovu. Volumijevi vlastiti omoti nikad se ne zamjenjuju. Na iTunes ili MusicBrainz šalju se samo izvođač, naslov i album."
 	},
 	"SPLIT": {
 		"LABEL": "Uredan naslov",

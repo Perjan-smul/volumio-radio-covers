@@ -10,7 +10,7 @@
  * (commandRouter.volumioPushState and volumioGetState) and, for web radio only:
  *   - splits the stream title into artist and title, also for stations that send
  *     "Title - ARTIST" (e.g. Qmusic), with the station name as album;
- *   - looks the cover up (iTunes, then Deezer; artist and title only) and shows it once found;
+ *   - looks the cover up (iTunes, then MusicBrainz; artist and title only) and shows it once found;
  *   - leaves ads, news, jingles and cue names such as "dynamic_break_1" alone: the station
  *     logo stays.
  * The state machine itself is not changed; stopping the plugin restores both functions.

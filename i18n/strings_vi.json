@@ -8,7 +8,7 @@
 	"SAVE": "Lưu",
 	"COVERS": {
 		"LABEL": "Bìa album",
-		"DOC": "Bổ sung bìa ở những chỗ Volumio không có: tệp nhạc của bạn theo nghệ sĩ và album, radio trực tuyến và các nguồn khác theo nghệ sĩ và tên bài. Bìa của chính Volumio không bao giờ bị thay thế. Chỉ gửi nghệ sĩ, tên bài và album tới iTunes hoặc Deezer."
+		"DOC": "Bổ sung bìa ở những chỗ Volumio không có: tệp nhạc của bạn theo nghệ sĩ và album, radio trực tuyến và các nguồn khác theo nghệ sĩ và tên bài. Bìa của chính Volumio không bao giờ bị thay thế. Chỉ gửi nghệ sĩ, tên bài và album tới iTunes hoặc MusicBrainz."
 	},
 	"SPLIT": {
 		"LABEL": "Tiêu đề gọn gàng",

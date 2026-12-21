@@ -4,7 +4,7 @@ Radio Covers grows into an extension of Volumio's own cover search. Decided:
 
 - **Fill in, never replace.** Volumio looks for a cover first (in the music folder, in the file,
   online at meta.volumio.org by artist and album). Only where its albumart service sends its
-  default picture, a source's icon, or nothing, does the plugin look one up at iTunes / Deezer.
+  default picture, a source's icon, or nothing, does the plugin look one up at iTunes / MusicBrainz.
 - **Own music files by artist + album**, so every track of an album gets the same cover; the
   album with exactly that name wins over a deluxe edition.
 - **Other sources** (Bluetooth, DLNA/UPnP, ...) **by artist + title**, cover only, text unchanged.
@@ -32,8 +32,12 @@ Open: a separate on/off switch for other sources (now under "Album covers").
   has none (`/volumio/app/plugins/miscellanea/albumart/default.jpg`). A source's icon or no
   albumart counts as none; an http address (a service's own cover) as a cover.
 - **Lookups.** iTunes in the store of the country of Volumio's language (the US store lacks many
-  other countries' songs), then Deezer, which also gets the last word when iTunes has only
-  another recording (live, remix). A result counts only when artist and title (or album) both
+  other countries' songs), then MusicBrainz with its Cover Art Archive, which also gets the last
+  word when iTunes has only another recording (live, remix, another artist). MusicBrainz marks
+  compilations and DJ mixes: for a song only its own single, EP or album counts; for an own
+  album any kind (it is the album the listener has). At most one MusicBrainz request a second,
+  once more when it is busy. (Deezer was the second source until 1.1.0; it closes its open API
+  in January 2027.) A result counts only when artist and title (or album) both
   match; the song itself on its own album wins over live versions, remixes, singles collections
   and deluxe editions. Covers found are remembered; a song for which none was found is looked up
   again the next time it comes by (once while it plays).
