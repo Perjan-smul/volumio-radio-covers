@@ -87,7 +87,7 @@ function fakeFetch(catalogue, log) {
 		const u = new URL(url);
 		if (u.hostname === 'musicbrainz.org') {
 			const q = u.searchParams.get('query').toLowerCase();
-			const hits = catalogue.filter((s) => q.includes(s.artist.toLowerCase()) || q.includes(s.title.toLowerCase()));
+			const hits = catalogue.filter((s) => q.includes(s.artist.toLowerCase()) || q.includes(s.title.toLowerCase().replace(/\s*\(.*\)$/, '')));
 			const rg = (s) => ({ id: encodeURIComponent(s.album), title: s.album, 'primary-type': s.type || 'Album', 'secondary-types': s.secondary || [] });
 			if (u.pathname.endsWith('/release-group')) {
 				return { ok: true, status: 200, json: async () => ({ 'release-groups': hits.map((s) => Object.assign(rg(s), { 'artist-credit': [{ name: s.artist }] })) }) };
@@ -240,6 +240,13 @@ test('lookup: MusicBrainz asked politely: its pace, a contact, once more when bu
 		process.env.ECF_MB_GAP = '0';
 		process.env.ECF_MB_RETRY = '0';
 	}
+});
+
+test('lookup: several artists sent, the catalogue names them otherwise: by the first', async () => {
+	const catalogue = [{ artist: 'HUGEL, Topic & Arash', title: 'I Adore You (feat. Daecolm)', album: 'I Adore You', type: 'Single' }];
+	const hit = await lookupCover('Hugel & Topic & Arash & Daecolm', 'I Adore You', { fetch: fakeFetch(catalogue, []) });
+	assert.strictEqual(hit && hit.url, caa('I Adore You'));
+	assert.strictEqual(await lookupCover('Hugel & Topic', 'Another Song', { fetch: fakeFetch(catalogue, []) }), null, 'the title still has to match');
 });
 
 test('lookup: no unrelated album', async () => {
