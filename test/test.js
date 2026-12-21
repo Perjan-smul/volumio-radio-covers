@@ -2,15 +2,18 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright 2026 The Radio Covers contributors
  *
- * Tests without a player: the title rules, the lookup against a made-up Deezer / iTunes, and
- * the plugin against a stand-in for Volumio's command router and state machine.
- *   node test/test.js            (add --live to also ask the real Deezer and iTunes)
+ * Tests without a player: the title rules, the lookup against a made-up iTunes / MusicBrainz,
+ * and the plugin against a stand-in for Volumio's command router and state machine.
+ *   node test/test.js            (add --live to also ask the real iTunes and MusicBrainz)
  */
 'use strict';
 
 const assert = require('assert');
+// No pause between MusicBrainz requests, and no second try when it is busy, unless a test asks
+process.env.ECF_MB_GAP = '0';
+process.env.ECF_MB_RETRY = '0';
 const { isSong, isAdBreak, splitStreamTitle, cleanForSearch } = require('../lib/meta');
-const { lookupCover } = require('../lib/lookup');
+const { lookupCover, lookupAlbumCover } = require('../lib/lookup');
 const RadioCovers = require('../index');
 
 let failures = 0;
@@ -45,10 +48,10 @@ test('plugin: a weather, traffic or news word is a song only when the catalogue 
 	try {
 		await p.onStart();
 		let s = await play('Crowded House - Weather With You');
-		assert.strictEqual(s.albumart, 'https://cdn.example/Woodface.jpg', 'found: a song with its cover');
+		assert.strictEqual(s.albumart, caa('Woodface'), 'found: a song with its cover');
 		assert.strictEqual(s.title, 'Weather With You - Crowded House');
 		s = await play('Traffic - Dear Mr. Fantasy');
-		assert.strictEqual(s.albumart, 'https://cdn.example/Mr. Fantasy.jpg', 'the band Traffic');
+		assert.strictEqual(s.albumart, caa('Mr. Fantasy'), 'the band Traffic');
 		const before = cr.pushed.length;
 		s = await play('ANP - Nieuws');
 		assert.strictEqual(s.title, 'ANP - Nieuws', 'not found: shown as the station sends it');
@@ -74,21 +77,32 @@ test('Title - ARTIST', () => {
 	assert.strictEqual(cleanForSearch('Bad Habits feat. Someone'), 'Bad Habits');
 });
 
-// ---- Lookup against a made-up Deezer / iTunes
+// ---- Lookup against a made-up iTunes / MusicBrainz
+// A cover in the made-up Cover Art Archive: the release group's id is the album's name
+const caa = (album) => 'https://coverartarchive.org/release-group/' + encodeURIComponent(album) + '/front-500';
+// MusicBrainz: songs { artist, title, album, type ('Album'), secondary ([]), cover (true) }
 function fakeFetch(catalogue, log) {
-	return async (url) => {
+	return async (url, opts) => {
 		log.push(url);
 		const u = new URL(url);
-		if (u.hostname === 'api.deezer.com') {
-			const q = u.searchParams.get('q').toLowerCase();
-			const data = catalogue.filter((s) => q.includes(s.artist.toLowerCase()) || q.includes(s.title.toLowerCase()))
-				.map((s) => ({ title: s.title, artist: { name: s.artist }, album: { title: s.album, cover_xl: 'https://cdn.example/' + s.album + '.jpg' } }));
-			return { ok: true, json: async () => ({ data }) };
+		if (u.hostname === 'musicbrainz.org') {
+			const q = u.searchParams.get('query').toLowerCase();
+			const hits = catalogue.filter((s) => q.includes(s.artist.toLowerCase()) || q.includes(s.title.toLowerCase()));
+			const rg = (s) => ({ id: encodeURIComponent(s.album), title: s.album, 'primary-type': s.type || 'Album', 'secondary-types': s.secondary || [] });
+			if (u.pathname.endsWith('/release-group')) {
+				return { ok: true, status: 200, json: async () => ({ 'release-groups': hits.map((s) => Object.assign(rg(s), { 'artist-credit': [{ name: s.artist }] })) }) };
+			}
+			return { ok: true, status: 200, json: async () => ({ recordings: hits.map((s) => ({ title: s.title, score: 100, 'artist-credit': [{ name: s.artist }], releases: [{ status: 'Official', 'release-group': rg(s) }] })) }) };
+		}
+		if (u.hostname === 'coverartarchive.org') {
+			const album = decodeURIComponent(u.pathname.split('/')[2]);
+			const has = catalogue.some((s) => s.album === album && s.cover !== false);
+			return { ok: has, status: has ? 307 : 404 };
 		}
 		if (u.hostname === 'itunes.apple.com') {
-			return { ok: true, json: async () => ({ results: [] }) };
+			return { ok: true, status: 200, json: async () => ({ results: [] }) };
 		}
-		return { ok: false, json: async () => null };
+		return { ok: false, status: 404, json: async () => null };
 	};
 }
 const CATALOGUE = [
@@ -99,7 +113,8 @@ const CATALOGUE = [
 test('lookup: right order', async () => {
 	const hit = await lookupCover('Ed Sheeran', 'Shape of You', { fetch: fakeFetch(CATALOGUE, []) });
 	assert.strictEqual(hit.album, 'Divide');
-	assert.strictEqual(hit.source, 'Deezer');
+	assert.strictEqual(hit.source, 'MusicBrainz');
+	assert.strictEqual(hit.url, caa('Divide'));
 });
 
 test('lookup: wrong guess of the order is corrected', async () => {
@@ -117,7 +132,7 @@ test('lookup: iTunes first, the song\'s own album before a compilation', async (
 				{ artistName: 'U2', trackName: 'With or Without You', collectionName: 'The Joshua Tree', artworkUrl100: 'https://is1.example/jt/100x100bb.jpg' },
 			] }) };
 		}
-		throw new Error('Deezer should not be asked');
+		throw new Error('MusicBrainz should not be asked');
 	};
 	const hit = await lookupCover('U2', 'With or Without You', { fetch: fetchFn });
 	assert.strictEqual(hit.source, 'iTunes');
@@ -146,7 +161,7 @@ test('names in capitals: McCartney and O\'Connor, Macklemore stays', () => {
 test('lookup: the artist\'s own recording before a duet on a compilation', async () => {
 	const fetchFn = async (url) => {
 		const u = new URL(url);
-		if (u.hostname !== 'itunes.apple.com') { throw new Error('Deezer should not be asked'); }
+		if (u.hostname !== 'itunes.apple.com') { throw new Error('MusicBrainz should not be asked'); }
 		return { ok: true, json: async () => ({ results: [
 			{ artistName: 'Paul McCartney', trackName: 'Wonderful Christmastime (Full Length Version)', collectionName: 'McCartney II (Archive Collection)', artworkUrl100: 'https://is1.example/m2/100x100bb.jpg' },
 			{ artistName: 'Paul McCartney, Jimmy Fallon & The Roots', trackName: 'Wonderful Christmastime', collectionName: 'Holidays Rule (Vol. 2)', collectionArtistName: 'Various Artists', artworkUrl100: 'https://is1.example/hr/100x100bb.jpg' },
@@ -158,7 +173,7 @@ test('lookup: the artist\'s own recording before a duet on a compilation', async
 		{ title: 'Wonderful Christmastime', artist: 'Paul McCartney' }, 'the catalogue\'s spelling, the stream\'s title');
 });
 
-test('lookup: the store of the listener\'s country, and Deezer when iTunes has only a live version', async () => {
+test('lookup: the store of the listener\'s country, and MusicBrainz when iTunes has only a live version', async () => {
 	const urls = [];
 	const fetchFn = async (url) => {
 		urls.push(url);
@@ -168,12 +183,63 @@ test('lookup: the store of the listener\'s country, and Deezer when iTunes has o
 				{ artistName: 'BLØF', trackName: 'Harder Dan Ik Hebben Kan (Live op Concert at SEA 2023)', collectionName: 'Live Op Concert At Sea 2023', artworkUrl100: 'https://is1.example/live/100x100bb.jpg' },
 			] }) };
 		}
-		return { ok: true, json: async () => ({ data: [{ title: 'Harder Dan Ik Hebben Kan', artist: { name: 'BLØF' }, album: { title: 'Boven', cover_xl: 'https://dz.example/boven.jpg' } }] }) };
+		return fakeFetch([{ artist: 'BLØF', title: 'Harder Dan Ik Hebben Kan', album: 'Boven' }], [])(url);
 	};
 	const hit = await lookupCover('BLØF', 'Harder Dan Ik Hebben Kan', { fetch: fetchFn, country: 'NL' });
 	assert.ok(urls[0].includes('country=NL'), 'Dutch iTunes store');
-	assert.strictEqual(hit.source, 'Deezer');
+	assert.strictEqual(hit.source, 'MusicBrainz');
 	assert.strictEqual(hit.album, 'Boven', 'the studio album, not the live one');
+});
+
+test('lookup: MusicBrainz never gives a compilation or DJ mix for a song', async () => {
+	const log = [];
+	const catalogue = [{ artist: 'ATC', title: 'Around the World', album: 'Sun Factory 2', secondary: ['Compilation', 'DJ-mix'] }];
+	const hit = await lookupCover('ATC', 'Around the World', { fetch: fakeFetch(catalogue, log) });
+	assert.strictEqual(hit, null, 'no cover rather than a wrong one');
+	assert.ok(!log.some((u) => u.includes('coverartarchive')), 'the compilation\'s cover not even asked');
+});
+
+test('lookup: MusicBrainz release without a cover: the next one', async () => {
+	const catalogue = [{ artist: 'Kensington', title: 'Carry On', album: 'Carry On', type: 'Single', cover: false },
+		{ artist: 'Kensington', title: 'Carry On', album: 'Rivals' }];
+	const hit = await lookupCover('Kensington', 'Carry On', { fetch: fakeFetch(catalogue, []) });
+	assert.strictEqual(hit && hit.url, caa('Rivals'));
+});
+
+test('lookup: own album at MusicBrainz when iTunes lacks it, a compilation too', async () => {
+	const catalogue = [{ artist: 'Various Artists', title: 'x', album: 'Top 2000 Editie 2024', secondary: ['Compilation'] }];
+	const hit = await lookupAlbumCover('Various Artists', 'Top 2000 Editie 2024', { fetch: fakeFetch(catalogue, []) });
+	assert.strictEqual(hit && hit.url, caa('Top 2000 Editie 2024'), 'the album the listener has');
+	assert.strictEqual(hit.source, 'MusicBrainz');
+});
+
+test('lookup: MusicBrainz asked politely: its pace, a contact, once more when busy', async () => {
+	const times = [];
+	const agents = [];
+	let busy = 1;
+	const base = fakeFetch(CATALOGUE, []);
+	const fetchFn = async (url, opts) => {
+		if (url.includes('musicbrainz.org')) {
+			times.push(Date.now());
+			agents.push(opts && opts.headers && opts.headers['User-Agent']);
+			if (busy-- > 0) { return { ok: false, status: 503, json: async () => null }; }
+		}
+		return base(url, opts);
+	};
+	process.env.ECF_MB_GAP = '40';
+	process.env.ECF_MB_RETRY = '5';
+	try {
+		const [a, b] = await Promise.all([lookupCover('Ed Sheeran', 'Shape of You', { fetch: fetchFn }), lookupCover('Nobody', 'Nothing', { fetch: fetchFn })]);
+		assert.strictEqual(a && a.album, 'Divide', 'found after one busy answer');
+		assert.strictEqual(b, null);
+		assert.ok(times.length >= 3);
+		const starts = times.slice().sort((x, y) => x - y);
+		assert.ok(starts[1] - starts[0] >= 0 && Math.max(...times) - Math.min(...times) >= 35, 'not all at once');
+		assert.ok(agents.every((x) => /^ExtendedCoverFinder\/\S+ \( https:\/\/github\.com\/Perjan-smul\/volumio-radio-covers \)$/.test(x)), 'the plugin\'s name and address only: ' + agents[0]);
+	} finally {
+		process.env.ECF_MB_GAP = '0';
+		process.env.ECF_MB_RETRY = '0';
+	}
 });
 
 test('lookup: no unrelated album', async () => {
@@ -219,8 +285,8 @@ test('plugin: split at once, cover when found, logo for ads, restored on stop', 
 		await wait(50);
 		s = cr.pushed[cr.pushed.length - 1];
 		assert.strictEqual(cr.pushed.length, 2, 'pushed again when found');
-		assert.strictEqual(s.albumart, 'https://cdn.example/Divide.jpg');
-		assert.strictEqual(cr.volumioGetState().albumart, 'https://cdn.example/Divide.jpg', 'getState too');
+		assert.strictEqual(s.albumart, caa('Divide'));
+		assert.strictEqual(cr.volumioGetState().albumart, caa('Divide'), 'getState too');
 		const calls = log.length;
 		cr.volumioPushState(cr.stateMachine.getState());
 		await wait(20);
@@ -387,7 +453,7 @@ test('plugin: AirPlay (e.g. from Music Assistant): cover by artist and title, na
 		assert.strictEqual(s.albumart, '/albumart?web=x', 'Volumio\'s cover until one is found');
 		await wait(50);
 		s = cr.pushed[cr.pushed.length - 1];
-		assert.strictEqual(s.albumart, 'https://cdn.example/Divide.jpg', 'pushed again with the cover');
+		assert.strictEqual(s.albumart, caa('Divide'), 'pushed again with the cover');
 		assert.strictEqual(s.title, 'Shape of You', 'catalogue spelling');
 		// Music Assistant with Qmusic: "Title - ARTIST" split the wrong way round
 		cr.state = Object.assign(air('ED SHEERAN', 'Shape of You'), { album: 'Qmusic non stop' });
@@ -396,7 +462,7 @@ test('plugin: AirPlay (e.g. from Music Assistant): cover by artist and title, na
 		assert.strictEqual(s.title, 'Shape of You', 'swapped back: title');
 		assert.strictEqual(s.artist, 'Ed Sheeran', 'swapped back: artist');
 		assert.strictEqual(s.album, 'Qmusic non stop', 'the station stays as album');
-		assert.strictEqual(s.albumart, 'https://cdn.example/Divide.jpg', 'same song: cover from the cache');
+		assert.strictEqual(s.albumart, caa('Divide'), 'same song: cover from the cache');
 		cr.state = air('Unknown Song', 'Nobody');
 		cr.volumioPushState(cr.stateMachine.getState());
 		await wait(50);
@@ -544,7 +610,7 @@ test('plugin: a song not found is looked up again when it comes by again, not wh
 		// Meanwhile the catalogue got the song
 		catalogue = [{ artist: 'Some Artist', title: 'Brand New', album: 'Fresh' }];
 		const s = await play('Brand New - Some Artist');
-		assert.strictEqual(s.albumart, 'https://cdn.example/Fresh.jpg', 'next time it comes by: looked up again and found');
+		assert.strictEqual(s.albumart, caa('Fresh'), 'next time it comes by: looked up again and found');
 		await p.onStop();
 	} finally {
 		globalThis.fetch = realFetch;
@@ -677,7 +743,7 @@ test('plugin: settings off', async () => {
 });
 
 if (process.argv.includes('--live')) {
-	test('live: Deezer / iTunes', async () => {
+	test('live: iTunes / MusicBrainz', async () => {
 		const hit = await lookupCover('Shape of You', 'Ed Sheeran');
 		console.log('  ' + JSON.stringify(hit));
 		assert.ok(hit && /ed sheeran/i.test(hit.artist));
