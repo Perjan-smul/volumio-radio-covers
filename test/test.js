@@ -261,7 +261,10 @@ test('lookup: a busy MusicBrainz: patient when iTunes has nothing, one try when 
 	itunes.push({ artistName: 'HUGEL, Topic & Arash', trackName: 'I Adore You', collectionName: 'I Adore You - Single', artworkUrl100: 'https://is1.example/h/100x100bb.jpg' });
 	const hit = await lookupCover('Hugel', 'I Adore You', { fetch: fetchFn });
 	assert.strictEqual(hit && hit.source, 'iTunes');
-	assert.strictEqual(asked, 1, 'the cover at hand is not held up');
+	assert.strictEqual(asked, 0, 'the song itself, only more artists named: MusicBrainz not needed');
+	itunes[0].trackName = 'I Adore You (Live)';
+	assert.ok(await lookupCover('Hugel', 'I Adore You', { fetch: fetchFn }));
+	assert.strictEqual(asked, 1, 'a live version: one try, the cover at hand is not held up');
 });
 
 test('lookup: no unrelated album', async () => {
