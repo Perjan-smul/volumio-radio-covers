@@ -35,8 +35,9 @@ Open: a separate on/off switch for other sources (now under "Album covers").
   other countries' songs), then MusicBrainz with its Cover Art Archive, which also gets the last
   word when iTunes has only another recording (live, remix, another artist). MusicBrainz marks
   compilations and DJ mixes: for a song only its own single, EP or album counts; for an own
-  album any kind (it is the album the listener has). At most one MusicBrainz request a second,
-  once more when it is busy. (Deezer was the second source until 1.1.0; it closes its open API
+  album any kind (it is the album the listener has). At most one MusicBrainz request a second. It is
+  often too busy (503): asked again after 2, 5, 10, 20 and 30 seconds when iTunes has nothing,
+  once when iTunes has something. (Deezer was the second source until 1.1.0; it closes its open API
   in January 2027.) A result counts only when artist and title (or album) both
   match; the song itself on its own album wins over live versions, remixes, singles collections
   and deluxe editions. Covers found are remembered; a song for which none was found is looked up

@@ -9,9 +9,9 @@
 'use strict';
 
 const assert = require('assert');
-// No pause between MusicBrainz requests, and no second try when it is busy, unless a test asks
+// No pause between MusicBrainz requests, and hardly any before asking again when it is busy
 process.env.ECF_MB_GAP = '0';
-process.env.ECF_MB_RETRY = '0';
+process.env.ECF_MB_WAITS = '1,1,1';
 const { isSong, isAdBreak, splitStreamTitle, cleanForSearch } = require('../lib/meta');
 const { lookupCover, lookupAlbumCover } = require('../lib/lookup');
 const RadioCovers = require('../index');
@@ -213,10 +213,10 @@ test('lookup: own album at MusicBrainz when iTunes lacks it, a compilation too',
 	assert.strictEqual(hit.source, 'MusicBrainz');
 });
 
-test('lookup: MusicBrainz asked politely: its pace, a contact, once more when busy', async () => {
+test('lookup: MusicBrainz asked politely: its pace, a contact, again when busy', async () => {
 	const times = [];
 	const agents = [];
-	let busy = 1;
+	let busy = 3;
 	const base = fakeFetch(CATALOGUE, []);
 	const fetchFn = async (url, opts) => {
 		if (url.includes('musicbrainz.org')) {
@@ -227,10 +227,9 @@ test('lookup: MusicBrainz asked politely: its pace, a contact, once more when bu
 		return base(url, opts);
 	};
 	process.env.ECF_MB_GAP = '40';
-	process.env.ECF_MB_RETRY = '5';
 	try {
 		const [a, b] = await Promise.all([lookupCover('Ed Sheeran', 'Shape of You', { fetch: fetchFn }), lookupCover('Nobody', 'Nothing', { fetch: fetchFn })]);
-		assert.strictEqual(a && a.album, 'Divide', 'found after one busy answer');
+		assert.strictEqual(a && a.album, 'Divide', 'found after busy answers');
 		assert.strictEqual(b, null);
 		assert.ok(times.length >= 3);
 		const starts = times.slice().sort((x, y) => x - y);
@@ -238,7 +237,6 @@ test('lookup: MusicBrainz asked politely: its pace, a contact, once more when bu
 		assert.ok(agents.every((x) => /^ExtendedCoverFinder\/\S+ \( https:\/\/github\.com\/Perjan-smul\/volumio-radio-covers \)$/.test(x)), 'the plugin\'s name and address only: ' + agents[0]);
 	} finally {
 		process.env.ECF_MB_GAP = '0';
-		process.env.ECF_MB_RETRY = '0';
 	}
 });
 
@@ -247,6 +245,23 @@ test('lookup: several artists sent, the catalogue names them otherwise: by the f
 	const hit = await lookupCover('Hugel & Topic & Arash & Daecolm', 'I Adore You', { fetch: fakeFetch(catalogue, []) });
 	assert.strictEqual(hit && hit.url, caa('I Adore You'));
 	assert.strictEqual(await lookupCover('Hugel & Topic', 'Another Song', { fetch: fakeFetch(catalogue, []) }), null, 'the title still has to match');
+});
+
+test('lookup: a busy MusicBrainz: patient when iTunes has nothing, one try when it has something', async () => {
+	let asked = 0;
+	const itunes = [];
+	const fetchFn = async (url) => {
+		if (url.includes('itunes.apple.com')) { return { ok: true, status: 200, json: async () => ({ results: itunes }) }; }
+		asked++;
+		return { ok: false, status: 503, json: async () => null };
+	};
+	assert.strictEqual(await lookupCover('Hugel & Topic', 'I Adore You', { fetch: fetchFn }), null, 'gives up in the end');
+	assert.strictEqual(asked, 4, 'one request and three more, for all names together');
+	asked = 0;
+	itunes.push({ artistName: 'HUGEL, Topic & Arash', trackName: 'I Adore You', collectionName: 'I Adore You - Single', artworkUrl100: 'https://is1.example/h/100x100bb.jpg' });
+	const hit = await lookupCover('Hugel', 'I Adore You', { fetch: fetchFn });
+	assert.strictEqual(hit && hit.source, 'iTunes');
+	assert.strictEqual(asked, 1, 'the cover at hand is not held up');
 });
 
 test('lookup: no unrelated album', async () => {
