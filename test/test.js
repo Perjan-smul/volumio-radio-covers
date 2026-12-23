@@ -267,6 +267,18 @@ test('lookup: a busy MusicBrainz: patient when iTunes has nothing, one try when 
 	assert.strictEqual(asked, 1, 'a live version: one try, the cover at hand is not held up');
 });
 
+test('lookup: other spellings and scripts of the same name', async () => {
+	for (const [sent, title, artist, song] of [['Blof', 'Dansen Aan Zee', 'BLØF', 'Dansen Aan Zee'], ['Slade', 'Merry Christmas Everybody', 'Slade', 'Merry Xmas Everybody'],
+		['Кино', 'Группа крови', 'КИНО', 'Группа крови']]) {
+		const fetchFn = async () => ({ ok: true, status: 200, json: async () => ({ results: [
+			{ artistName: 'Мумий Тролль', trackName: 'Утекай', collectionName: 'Other', artworkUrl100: 'https://is1.example/other/100x100bb.jpg' },
+			{ artistName: artist, trackName: song, collectionName: 'Own', artworkUrl100: 'https://is1.example/own/100x100bb.jpg' },
+		] }) });
+		const hit = await lookupCover(sent, title, { fetch: fetchFn });
+		assert.strictEqual(hit && hit.album, 'Own', artist);
+	}
+});
+
 test('lookup: no unrelated album', async () => {
 	const hit = await lookupCover('Some Artist', 'Breaks', { fetch: fakeFetch(CATALOGUE, []) });
 	assert.strictEqual(hit, null);
