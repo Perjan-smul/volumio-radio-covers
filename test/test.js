@@ -267,6 +267,15 @@ test('lookup: a busy MusicBrainz: patient when iTunes has nothing, one try when 
 	assert.strictEqual(asked, 1, 'a live version: one try, the cover at hand is not held up');
 });
 
+test('lookup: several artists sent, iTunes names the first: the song itself, MusicBrainz not asked', async () => {
+	const fetchFn = async (url) => {
+		if (!url.includes('itunes.apple.com')) { throw new Error('MusicBrainz should not be asked'); }
+		return { ok: true, status: 200, json: async () => ({ results: [{ artistName: 'Robin Thicke', trackName: 'Blurred Lines (feat. T.I. & Pharrell)', collectionName: 'Blurred Lines (Deluxe Version)', artworkUrl100: 'https://is1.example/bl/100x100bb.jpg' }] }) };
+	};
+	const hit = await lookupCover('Robin Thicke & Pharrell & T.I.', 'Blurred Lines', { fetch: fetchFn });
+	assert.strictEqual(hit && hit.rank, 1);
+});
+
 test('lookup: other spellings and scripts of the same name', async () => {
 	for (const [sent, title, artist, song] of [['Blof', 'Dansen Aan Zee', 'BLØF', 'Dansen Aan Zee'], ['Slade', 'Merry Christmas Everybody', 'Slade', 'Merry Xmas Everybody'],
 		['Кино', 'Группа крови', 'КИНО', 'Группа крови']]) {
